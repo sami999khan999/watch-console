@@ -1,7 +1,7 @@
 <!-- The images below are designed in HTML + CSS in docs/readme/ and rendered with `node tools/render-readme.js`. -->
 
 <p align="center">
-  <img src="assets/readme/hero.webp" alt="Stillwatch: YouTube, without the noise. No ads, no Shorts, a background player, YouTube Music, watch-time stats and sponsor skipping." width="100%">
+  <img src="assets/readme/hero.webp" alt="Watch Console: YouTube, without the noise. No ads, no Shorts, a background player, YouTube Music, watch-time stats and sponsor skipping." width="100%">
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@
 </p>
 
 ```bash
-git clone https://github.com/sami999khan999/stillwatch.git
+git clone https://github.com/sami999khan999/watch-console.git
 ```
 
 <a id="shortcuts"></a>
@@ -76,5 +76,5 @@ Install it on the sync repo only, then put its Client ID and slug in `GH_APP` in
 
 <p align="center">
   <img src="icons/icon.svg" width="48" alt=""><br>
-  <sub>Stillwatch is an independent project, not affiliated with or endorsed by YouTube or Google.</sub>
+  <sub>Watch Console is an independent project, not affiliated with or endorsed by YouTube or Google.</sub>
 </p>
