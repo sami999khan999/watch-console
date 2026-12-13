@@ -64,7 +64,7 @@ function githubSyncSectionHTML() {
         <div class="settings-item vertical">
           ${info(ghIcons.repo, "Repository", "A private repo that holds the sync file", "gh-repo-desc")}
           <div class="gh-fields">
-            ${field("Owner / name", "gh-repo", "your-name/youtube-data", true)}
+            ${field("Owner / name", "gh-repo", "your-name/watch-console-data", true)}
             ${field("Branch", "gh-branch", "main")}
             ${field("File", "gh-path", "ytt-sync.json")}
           </div>

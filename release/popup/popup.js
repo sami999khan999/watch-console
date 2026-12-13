@@ -290,7 +290,7 @@
     { label: "Playlists", view: "playlists", bind: "navPlaylists" },
     { label: "Music", view: "music", bind: "navMusic" },
     { label: "Player", view: "player", bind: "navPlayer" },
-    "Stillwatch",
+    "Watch Console",
     { label: "Watch History", icon: icons.history, bind: "navHistory", sheetBtn: "nav-history" },
     { label: "Analytics", icon: icons.analytics, bind: "navAnalytics", sheetBtn: "nav-analytics" },
     { label: "Channels", icon: icons.users, bind: "navChannels", sheetView: "channel-distribution" },

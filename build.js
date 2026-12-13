@@ -1,5 +1,5 @@
 /**
- * Build Script for Stillwatch
+ * Build Script for Watch Console
  * 
  * Concatenates all JS source files from src/ into release/content.js
  * in the correct dependency order.
