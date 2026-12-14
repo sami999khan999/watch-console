@@ -819,6 +819,9 @@ async function createBackup() {
     // Which part of allHistory came from other devices through GitHub sync,
     // so a restore can tell this device's own time from theirs.
     syncRemote: await githubSyncRemoteForBackup(),
+    // How often GitHub sync runs (the rest of its settings stay out: the
+    // token, and which repo and browser name are this browser's own).
+    syncInterval: await ghIntervalSetting(),
     // Where the toggle button sits and how wide the sheet is.
     uiLayout: {
       ytt_toggle_pos: storageData.ytt_toggle_pos || null,
@@ -937,6 +940,7 @@ async function handleImportBackup(data) {
 
     await restorePlaylistsFromBackup(data);
     await githubSyncAfterImport(data.syncRemote);
+    if (data.syncInterval) await ghApplyInterval(data.syncInterval);
     if (data.uiLayout) {
       const layout = {};
       for (const key of ["ytt_toggle_pos", "ytt_sidebar_width"]) {

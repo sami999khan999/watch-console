@@ -214,6 +214,16 @@ function makeBrowser(name, history) {
   await B.sync();
   assert.strictEqual(B.store.ytt_keybind_settings.navPlayer, "Alt+K");
 
+  // So does how often sync runs, though it sits beside the token in this
+  // browser's sync settings; nothing else of those goes.
+  await A.run(`handleGithubMessage({ action: "GITHUB_SAVE_SETTINGS", settings: { intervalValue: 1, intervalUnit: "hours" } })`);
+  await A.sync();
+  await B.sync();
+  assert.strictEqual(B.store.ytt_github_sync_settings.intervalValue, 1);
+  assert.strictEqual(B.store.ytt_github_sync_settings.intervalUnit, "hours");
+  assert.strictEqual(B.store.ytt_github_sync_settings.deviceName, "Desktop");
+  assert.strictEqual(B.store.ytt_sync_interval, undefined, "not stored as its own key");
+
   // "Back up now" uploads without changing anything here.
   B.watch(D, "ddd", 3);
   const beforeA = total(A.history());

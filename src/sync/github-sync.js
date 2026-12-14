@@ -66,6 +66,28 @@ const GH_SHARED_KEYS = [
   "ytt_player_autoplay",
 ];
 
+// How often sync runs is shared too, though it's kept with this browser's
+// sync settings (beside the token): it travels as this extra entry.
+const GH_INTERVAL_KEY = "ytt_sync_interval";
+const GH_UNITS_OK = ["minutes", "hours", "days"];
+
+async function ghIntervalSetting() {
+  const cfg = await ghSettings();
+  return { intervalValue: cfg.intervalValue, intervalUnit: cfg.intervalUnit };
+}
+
+// Takes an interval from another browser or a backup; anything malformed is
+// left out. Returns whether it changed anything.
+async function ghApplyInterval(v) {
+  const value = Math.round(Number(v?.intervalValue));
+  if (!(value >= 1) || !GH_UNITS_OK.includes(v?.intervalUnit)) return false;
+  const cfg = await ghSettings();
+  if (cfg.intervalValue === value && cfg.intervalUnit === v.intervalUnit) return false;
+  await chrome.storage.local.set({ [GH_SETTINGS_KEY]: { ...cfg, intervalValue: value, intervalUnit: v.intervalUnit } });
+  await scheduleGithubSync();
+  return true;
+}
+
 let syncState = { remote: {}, deleted: { videos: {}, clearedAt: 0 }, settingsBase: {}, knownPlaylists: null };
 const syncStateReady = chrome.storage.local.get("ytt_sync_state").then((d) => {
   if (d.ytt_sync_state) syncState = { ...syncState, ...d.ytt_sync_state };
@@ -241,10 +263,13 @@ async function readSharedSettings() {
   const d = await chrome.storage.local.get(GH_SHARED_KEYS);
   const out = {};
   for (const k of GH_SHARED_KEYS) if (d[k] !== undefined) out[k] = stripDeviceOnly(k, d[k]);
+  out[GH_INTERVAL_KEY] = await ghIntervalSetting();
   return out;
 }
 
-async function applySharedSettings(values) {
+async function applySharedSettings(incoming) {
+  const { [GH_INTERVAL_KEY]: interval, ...values } = incoming;
+  if (interval) await ghApplyInterval(interval);
   const keys = Object.keys(values);
   if (!keys.length) return;
   const current = await chrome.storage.local.get(keys);
