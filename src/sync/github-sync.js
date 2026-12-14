@@ -56,7 +56,6 @@ const GH_SHARED_KEYS = [
   "ytt_retention_settings",
   "ytt_dislike_settings",
   "ytt_opacity_settings",
-  "ytt_smart_fullscreen_settings",
   "ytt_suggestions_settings",
   "ytt_focus_settings",
   "ytt_keybind_settings",
