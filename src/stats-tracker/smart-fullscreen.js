@@ -64,11 +64,8 @@ function hidePlayerTooltip() {
 function removeFloatingButton() {
   const btn = document.getElementById("ytt-floating-btn");
   if (btn) btn.remove();
-
-  // If in PiP, exit it
-  if (document.pictureInPictureElement) {
-    document.exitPictureInPicture().catch(() => {});
-  }
+  // A floating video stays: this runs on every page change while the button
+  // is off, and the shortcut (or YouTube's own button) still floats one.
 }
 
 let isTogglingPiP = false;
