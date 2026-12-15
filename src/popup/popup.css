@@ -463,6 +463,93 @@ html[dark] .pp-nav-menu .pp-menu-head::after { background: linear-gradient(to ri
 .pp-empty-text { max-width: 290px; font-size: 12.5px; line-height: 1.5; color: var(--stats-text-secondary); }
 .pp-empty-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
 
+/* YouTube's Custom feed: describe a feed, or pick a suggested prompt */
+.popup-list .pp-cfeed {
+  list-style: none; display: flex; flex-direction: column; gap: 12px;
+  padding: 6px 0 18px; margin-bottom: 4px;
+}
+.pp-cfeed-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 4px 12px 2px; }
+.pp-cfeed-badge {
+  width: 44px; height: 44px; border-radius: 14px; margin-bottom: 4px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--stats-card-accent-bg); color: var(--stats-primary);
+  border: 1px solid rgba(225, 29, 72, 0.22);
+  box-shadow: 0 6px 24px -8px rgba(225, 29, 72, 0.45);
+}
+.pp-cfeed-badge svg { width: 22px; height: 22px; }
+.pp-cfeed-title {
+  margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em;
+  color: var(--stats-text-primary); text-wrap: balance;
+}
+.pp-cfeed-sub { margin: 0; max-width: 300px; font-size: 12.5px; line-height: 1.5; color: var(--stats-text-secondary); text-wrap: balance; }
+.pp-cfeed-notice { margin: 0; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--stats-text-secondary); }
+.pp-cfeed-error {
+  margin: -4px 2px 0; font-size: 12.5px; line-height: 1.4; color: var(--stats-primary);
+}
+
+/* The box: a card that lights up red while you type in it */
+.pp-cfeed-form {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 10px 10px 14px; border-radius: 16px;
+  background: var(--stats-btn-bg); border: 1px solid var(--stats-border);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.pp-cfeed-form:focus-within {
+  border-color: rgba(225, 29, 72, 0.55);
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
+}
+.pp-cfeed-input {
+  width: 100%; min-height: 42px; max-height: 132px; padding: 0 4px 0 0; resize: none;
+  border: none; outline: none; background: none; color: var(--stats-text-primary);
+  font: inherit; font-size: 13.5px; line-height: 1.5; field-sizing: content;
+}
+.pp-cfeed-input::placeholder { color: var(--stats-text-secondary); opacity: 0.85; }
+.pp-cfeed-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.pp-cfeed-hint { font-size: 11px; color: var(--stats-text-secondary); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-cfeed-hint.near { color: var(--stats-primary); opacity: 1; font-variant-numeric: tabular-nums; }
+.pp-cfeed-send {
+  flex-shrink: 0; width: 32px; height: 32px; margin-left: auto; border: none; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--stats-primary); color: #fff;
+  box-shadow: 0 4px 14px -4px rgba(225, 29, 72, 0.7);
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+.pp-cfeed-send svg { width: 16px; height: 16px; stroke-width: 2.4; }
+.pp-cfeed-send:hover:not(:disabled) { transform: translateX(1px); box-shadow: 0 6px 18px -4px rgba(225, 29, 72, 0.85); }
+.pp-cfeed-send:active:not(:disabled) { transform: scale(0.94); }
+.pp-cfeed-send:disabled {
+  cursor: default; box-shadow: none;
+  background: var(--stats-btn-hover); color: var(--stats-text-secondary);
+}
+.pp-cfeed-send:focus-visible, .pp-cfeed-prompt:focus-visible { outline: 2px solid var(--stats-primary); outline-offset: 2px; }
+
+/* Suggested prompts: cards that read in full (two lines) */
+.pp-cfeed-label {
+  margin: 4px 2px -4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--stats-text-secondary);
+}
+.pp-cfeed-prompts { display: flex; flex-direction: column; gap: 6px; }
+.pp-cfeed-prompt {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 12px;
+  border: 1px solid var(--stats-border); border-radius: 12px;
+  background: transparent; color: var(--stats-text-primary); text-align: left; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1.45;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+}
+.pp-cfeed-prompt:hover { background: var(--stats-btn-bg); border-color: rgba(225, 29, 72, 0.35); }
+.pp-cfeed-prompt:active { transform: scale(0.99); }
+.pp-cfeed-prompt svg {
+  flex-shrink: 0; width: 15px; height: 15px; margin-top: 2px;
+  color: var(--stats-text-secondary); transition: color 0.2s;
+}
+.pp-cfeed-prompt:hover svg { color: var(--stats-primary); }
+.pp-cfeed-prompt span {
+  min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-cfeed-send, .pp-cfeed-prompt { transition: none; }
+}
+
 /* List headers: one row, the same height and type in every popup view, so
    moving between views (a playlist and the list of playlists) doesn't jump. */
 .pp-view-head {
