@@ -61,6 +61,9 @@
     player: svg('<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9v6l5-3z" fill="currentColor"/>'),
     disc: svg('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>'),
     jump: svg('<path d="M3 17c3 0 3.5-9 7-9s3.5 9 7 9"/><path d="M15 4h6v6"/><path d="m21 4-6 6"/>'),
+    sparkle: svg('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'),
+    send: svg('<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>'),
+    reply: svg('<path d="M5 4v7a4 4 0 0 0 4 4h11"/><polyline points="16 11 20 15 16 19"/>'),
     queue: svg('<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="15" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>'),
   };
 
@@ -113,6 +116,81 @@
     }
     return li;
   }
+
+  // YouTube's Custom feed box: describe a feed (or pick a suggested prompt)
+  // and YouTube makes it. p: customFeedOf's { title, placeholder, value,
+  // maxChars, prompts, notice, error, submit }. onSubmit({ text, token? }).
+  function customFeedBox(p, onSubmit, error) {
+    const li = el("li", "pp-cfeed");
+    const head = el("div", "pp-cfeed-head");
+    const badge = el("span", "pp-cfeed-badge");
+    badge.innerHTML = ICONS.sparkle;
+    head.append(badge);
+    if (p.title) head.append(el("p", "pp-cfeed-title", p.title));
+    head.append(el("p", "pp-cfeed-sub", p.subtitle || "Say what you're in the mood for and YouTube builds a feed around it."));
+    li.append(head);
+    if (p.notice) li.append(el("p", "pp-cfeed-notice", p.notice));
+
+    const form = el("form", "pp-cfeed-form");
+    const input = el("textarea", "pp-cfeed-input");
+    input.rows = 2;
+    input.placeholder = p.placeholder;
+    input.value = p.value || "";
+    input.spellcheck = true;
+    if (p.maxChars) input.maxLength = p.maxChars;
+    input.setAttribute("aria-label", p.placeholder);
+    const foot = el("div", "pp-cfeed-foot");
+    const hint = el("span", "pp-cfeed-hint");
+    const go = el("button", "pp-cfeed-send");
+    go.type = "submit";
+    go.title = "Make this feed (Enter)";
+    go.setAttribute("aria-label", "Make this feed");
+    go.innerHTML = ICONS.send;
+    const sync = () => {
+      const n = input.value.trim().length;
+      go.disabled = !p.submit || !n;
+      // The count only once it matters; before that, how to send.
+      const near = p.maxChars && input.value.length > p.maxChars * 0.8;
+      hint.textContent = near ? `${input.value.length} / ${p.maxChars}` : n ? "Enter to send · Shift+Enter for a new line" : "";
+      hint.classList.toggle("near", !!near);
+    };
+    sync();
+    input.addEventListener("input", sync);
+    // Enter sends, Shift+Enter is a new line.
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!go.disabled) onSubmit({ text: input.value });
+    });
+    foot.append(hint, go);
+    form.append(input, foot);
+    li.append(form);
+    const err = error || p.error;
+    if (err) li.append(el("p", "pp-cfeed-error", err));
+    if (!p.submit) li.append(el("p", "pp-cfeed-notice", "YouTube didn't send what's needed to make a feed here. Open YouTube to make one."));
+    if (p.prompts.length && p.submit) {
+      li.append(el("p", "pp-cfeed-label", "Try one of these"));
+      const ul = el("div", "pp-cfeed-prompts");
+      for (const sp of p.prompts) {
+        const prompt = typeof sp === "string" ? { text: sp } : sp;
+        const b = el("button", "pp-cfeed-prompt");
+        b.type = "button";
+        b.title = prompt.text;
+        b.innerHTML = ICONS.reply;
+        b.append(el("span", "", prompt.text));
+        b.addEventListener("click", () => onSubmit(prompt));
+        ul.append(b);
+      }
+      li.append(ul);
+    }
+    return li;
+  }
+
 
   // Video row in the sheet's history-item style. Clicking it plays the video
   // (or calls onClick); the hover actions sit in the bottom-right corner.
@@ -530,6 +608,12 @@
     const collect = (root, seen) =>
       source.collectVideos(root, seen, { playlists: true }).map((v) => (v.kind === "playlist" ? v : decorate(v)));
     const emptyNode = (e) => (typeof e === "function" ? e() : messageRow(e || "Nothing here."));
+    // The list: YouTube's Custom feed box (if this page has one) above the rows.
+    const paint = (items, error) => {
+      const box = f?.prompt ? [customFeedBox(f.prompt, submitPrompt, error)] : [];
+      if (items.length) return [...box, ...rows(items)];
+      return box.length ? box : f?.token ? [] : [emptyNode(f?.opts.emptyText)];
+    };
 
     // The filter chips, minus Shorts (blocked anyway, and they'd show nothing).
     function renderChips() {
@@ -560,17 +644,22 @@
       viewScroll[view] = 0;
       if (pane && isActive(view)) popupState.scrollTo(pane, 0);
       try {
-        const { root, cfg, chips } = await fetchFirst();
+        const { root, cfg, chips, prompt } = await fetchFirst();
         if (g !== gen) return;
         const items = root ? collect(root, f.seen) : [];
         f.items.push(...items);
         f.token = root && source.nextToken(root);
         if (cfg) f.cfg = cfg;
         if (chips?.length) f.chips = chips;
+        const found = root && source.customFeedOf?.(root);
+        f.prompt = found ? { ...found, value: found.value || prompt?.value || "" } : prompt || null;
         renderChips();
-        list().replaceChildren(...(items.length ? rows(items) : f.token ? [] : [emptyNode(f.opts.emptyText)]));
+        list().replaceChildren(...paint(items));
       } catch {
-        if (g === gen) list().replaceChildren(messageRow("Couldn't reach YouTube."));
+        if (g !== gen) return;
+        // A prompt that didn't go through: the box again, with what was typed.
+        if (f.prompt) list().replaceChildren(...paint([], "Couldn't make that feed. Try again."));
+        else list().replaceChildren(messageRow("Couldn't reach YouTube."));
       } finally {
         if (g === gen) {
           f.loading = false;
@@ -580,7 +669,7 @@
         }
       }
     }
-    const fresh = (opts, extra = {}) => ({ opts, token: null, cfg: null, chips: [], items: [], seen: new Set(), loading: true, ...extra });
+    const fresh = (opts, extra = {}) => ({ opts, token: null, cfg: null, chips: [], prompt: null, items: [], seen: new Set(), loading: true, ...extra });
 
     // opts: { url, endpoint, title?, emptyText? (text, or () => element), query? }
     function load(opts) {
@@ -593,14 +682,44 @@
     function pickChip(chip) {
       const base = f;
       if (!base || chip.selected) return;
+      const chips = base.chips.map((c) => ({ ...c, selected: c === chip }));
+      // Custom feed's chip brings its own box: show it, nothing to fetch.
+      if (chip.form && !(chip.token || chip.body)) {
+        return first(fresh(base.opts, { cfg: base.cfg, chips }), async () => ({ root: null, prompt: chip.form }));
+      }
       // "All" often has no filter of its own: it's the page as it came.
       if (!(chip.token || chip.body) || !base.cfg) return load(base.opts);
-      const chips = base.chips.map((c) => ({ ...c, selected: c === chip }));
       return first(fresh(base.opts, { cfg: base.cfg, chips }), async () => {
         const data = await source.api(base.cfg, chip.endpoint, chip.body || { continuation: chip.token });
         // The reply's own chips know which one is on (and carry fresh tokens).
         const next = source.collectChips(data);
-        return { root: data, chips: next.some((c) => c.selected) ? next : chips };
+        return { root: data, chips: next.some((c) => c.selected) ? next : chips, prompt: chip.form };
+      });
+    }
+
+    // Custom feed: make a feed from what was typed (or a suggested prompt).
+    // The new feed's chip joins the bar, picked, after the one that's on.
+    function submitPrompt(sent) {
+      const base = f;
+      const text = (sent.text || "").trim();
+      if (!base?.prompt?.submit || !base.cfg || !text) return;
+      const prompt = { ...base.prompt, value: sent.token ? base.prompt.value : text, error: "" };
+      return first(fresh(base.opts, { cfg: base.cfg, chips: base.chips, prompt }), async () => {
+        const data = await source.submitCustomFeed(base.cfg, base.prompt.submit, { ...sent, text });
+        let chips = source.collectChips(data);
+        if (!chips.some((c) => c.selected)) {
+          const added = [...(data._insertedChips || []), ...source.insertedChips(data)]
+            .filter((c, i, all) => all.findIndex((o) => o.text === c.text) === i);
+          chips = base.chips.map((c) => ({ ...c }));
+          if (added.length) {
+            const at = chips.findIndex((c) => c.selected) + 1;
+            chips.forEach((c) => (c.selected = false));
+            const fresh = added.filter((a) => !chips.some((c) => c.text === a.text));
+            chips.splice(at, 0, ...fresh.map((c, i) => ({ ...c, selected: i === 0 })));
+            if (!fresh.length) chips.forEach((c) => (c.selected = c.text === added[0].text));
+          }
+        }
+        return { root: data, chips, prompt };
       });
     }
 
@@ -625,7 +744,7 @@
         spinner.remove();
         if (cur === f) {
           cur.loading = false;
-          if (!list().querySelector(".history-item") && !cur.token) list().replaceChildren(emptyNode(cur.opts.emptyText));
+          if (!list().querySelector(".history-item") && !cur.token && !cur.prompt) list().replaceChildren(emptyNode(cur.opts.emptyText));
           // A batch of only Shorts or repeats adds nothing; keep going until
           // the list fills, but give up after a few empty ones in a row.
           cur.dry = added ? 0 : (cur.dry || 0) + 1;
@@ -644,9 +763,10 @@
     // Show a saved feed again, without fetching.
     function restore(saved) {
       gen++;
-      f = { ...saved, chips: saved.chips || [], seen: new Set(saved.items.map(seenKey)), loading: false };
+      f = { ...saved, chips: saved.chips || [], prompt: saved.prompt || null, seen: new Set(saved.items.map(seenKey)), loading: false };
       renderChips();
-      list().replaceChildren(...rows(f.items));
+      list().replaceChildren(...paint(f.items));
+      onChange?.(f);
       maybeLoadMore();
     }
 
@@ -664,7 +784,8 @@
       if (!f) return;
       const chip = f.chips.find((c) => c.selected);
       const firstChip = f.chips.find((c) => !/^shorts$/i.test(c.text));
-      if (chip && chip !== firstChip && (chip.token || chip.body)) {
+      // Custom feed can come first in the bar, and still isn't the page as it came.
+      if (chip && (chip !== firstChip || chip.form) && (chip.token || chip.body || chip.form)) {
         chip.selected = false;
         return pickChip(chip);
       }
@@ -910,11 +1031,12 @@
   const HOME_KEY = "ytt_popup_home";
   const SEARCH_KEY = "ytt_popup_search";
   const saver = (key) => (f) => {
-    if (!f.items.length) return;
-    const { token, cfg, chips, items } = f;
+    // Custom feed's box alone counts: it's what the chip shows.
+    if (!f.items.length && !f.prompt) return;
+    const { token, cfg, chips, prompt, items } = f;
     // A function (Home's empty state) can't be stored; it's put back on restore.
     const opts = { ...f.opts, emptyText: typeof f.opts.emptyText === "string" ? f.opts.emptyText : undefined };
-    chrome.storage.session.set({ [key]: { opts, token, cfg, chips, items } }).catch(() => {});
+    chrome.storage.session.set({ [key]: { opts, token, cfg, chips, prompt, items } }).catch(() => {});
   };
 
   const homeEmpty = () =>
@@ -931,9 +1053,23 @@
     listId: "pp-home",
     view: "home",
     chipsId: "pp-home-chips",
-    onBusy: (busy) => $("pp-home-refresh").classList.toggle("spinning", busy),
-    onChange: saver(HOME_KEY),
+    onBusy: (busy) => {
+      $("pp-home-refresh").classList.toggle("spinning", busy);
+      nameHome();
+    },
+    onChange: (f) => {
+      saver(HOME_KEY)(f);
+      nameHome();
+    },
   });
+  // The heading names the chip that's on (Custom feed, Gaming...); All is
+  // just "Recommended".
+  function nameHome() {
+    const chip = home.state?.chips.find((c) => c.selected);
+    const name = chip && !/^all$/i.test(chip.text) ? chip.text : "Recommended";
+    const span = document.querySelector("#pp-home-title .pp-view-name");
+    if (span) span.textContent = name;
+  }
   const loadHome = () => home.load({ url: "https://www.youtube.com/", endpoint: "browse", emptyText: homeEmpty });
 
   const results = makeFeed({
@@ -971,7 +1107,7 @@
     restored[key] = true;
     const saved = (await chrome.storage.session.get(key).catch(() => ({})))[key];
     if (feed.state) return;
-    if (!saved?.items?.length || !saved.opts || !fits(saved)) return fallback?.();
+    if (!(saved?.items?.length || saved?.prompt) || !saved.opts || !fits(saved)) return fallback?.();
     onSaved?.(saved);
     feed.restore(saved);
   }
@@ -1009,7 +1145,7 @@
       </div>
       <div id="pp-home-chips" class="pp-fchips hidden"></div>
       <div class="pp-view-head">
-        <h3 class="pp-view-title"><span class="pp-view-name">Recommended</span></h3>
+        <h3 class="pp-view-title" id="pp-home-title"><span class="pp-view-name">Recommended</span></h3>
         <div class="pp-tools">
           <button type="button" id="pp-home-refresh" class="delete-video-btn popup-refresh" title="Refresh">${ICONS.refresh}</button>
         </div>
