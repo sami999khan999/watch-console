@@ -157,7 +157,11 @@ const loadPromise = new Promise((resolve) => {
           ...data.ytt_opacity_settings,
         };
 
-      scheduleAlarms();
+      // This runs each time the worker wakes: restarting the alarm here would
+      // keep putting the next backup off.
+      chrome.alarms.get("ytt_periodic_backup", (alarm) => {
+        if (!alarm || !backupSettings.enabled) scheduleAlarms();
+      });
       console.log("Background: State loaded and cleaned.");
       resolve();
     },
@@ -1069,24 +1073,75 @@ function broadcastFailsafeSync(data) {
   });
 }
 
-// Track YouTube tabs for "on close" backup
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (tab.url && tab.url.includes("youtube.com")) {
-    youtubeTabs.add(tabId);
-  } else {
-    youtubeTabs.delete(tabId);
+// ─── Backup when YouTube or the browser closes ───
+// Closing the last YouTube tab, or the last window, saves the history, makes a
+// backup and syncs with GitHub. Chrome quits about 0.2s after its last window
+// closes, too soon for the upload; the "background" permission keeps it
+// running so this can finish.
+
+// The open YouTube tabs are kept in session storage too: closing a tab can be
+// what wakes this script up, and by then the tab can't be looked up.
+const YOUTUBE_TABS_KEY = "ytt_youtube_tabs";
+const youtubeTabsReady = Promise.all([
+  chrome.storage.session.get(YOUTUBE_TABS_KEY),
+  chrome.tabs.query({ url: "*://*.youtube.com/*" }),
+]).then(([saved, open]) => {
+  for (const id of saved[YOUTUBE_TABS_KEY] || []) youtubeTabs.add(id);
+  for (const tab of open) youtubeTabs.add(tab.id);
+  return saveYoutubeTabs();
+});
+function saveYoutubeTabs() {
+  return chrome.storage.session.set({ [YOUTUBE_TABS_KEY]: [...youtubeTabs] });
+}
+
+let closeBackup = null;
+// The last tab and the last window closing together make one backup.
+function backupOnClose() {
+  if (!closeBackup) {
+    closeBackup = (async () => {
+      await loadPromise;
+      saveHistoryNow();
+      if (!backupSettings.backupOnClose) return;
+      await createBackup();
+      await autoGithubSync();
+    })()
+      .catch((e) => console.warn("YTT: Backup on close failed:", e))
+      .finally(() => { closeBackup = null; });
   }
+  return closeBackup;
+}
+
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  await youtubeTabsReady;
+  const isYoutube = !!tab.url && tab.url.includes("youtube.com");
+  if (isYoutube === youtubeTabs.has(tabId)) return;
+  if (isYoutube) youtubeTabs.add(tabId);
+  else youtubeTabs.delete(tabId);
+  saveYoutubeTabs();
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => {
-  if (youtubeTabs.has(tabId)) {
-    youtubeTabs.delete(tabId);
-    // If no more YouTube tabs are open, trigger backup
-    if (youtubeTabs.size === 0 && backupSettings.backupOnClose) {
-      createBackup();
-    }
-  }
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  await youtubeTabsReady;
+  if (!youtubeTabs.delete(tabId)) return;
+  saveYoutubeTabs();
+  if (youtubeTabs.size === 0) backupOnClose();
 });
+
+// Chrome now outlives its last window, so closing it has to stop the
+// background player, and opening one again has to sync as a start does.
+const NO_WINDOWS_KEY = "ytt_no_windows";
+chrome.windows.onRemoved.addListener(async () => {
+  if ((await chrome.windows.getAll()).length) return;
+  await chrome.storage.session.set({ [NO_WINDOWS_KEY]: true });
+  playerStop();
+  backupOnClose();
+});
+chrome.windows.onCreated.addListener(async () => {
+  if (!(await chrome.storage.session.get(NO_WINDOWS_KEY))[NO_WINDOWS_KEY]) return;
+  await chrome.storage.session.remove(NO_WINDOWS_KEY);
+  autoGithubSync();
+});
+
 // === Command Shortcuts Handler ===
 chrome.commands.onCommand.addListener((command) => {
   if (command === "toggle-pip") {

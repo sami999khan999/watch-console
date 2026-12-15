@@ -565,7 +565,7 @@ function getSidebarHTML() {
                                     <span class="item-icon">${icons.history}</span>
                                     <span class="settings-item-label">Backup on YouTube Close</span>
                                 </div>
-                                <span class="settings-item-desc">Trigger backup when you finish your session</span>
+                                <span class="settings-item-desc">Backs up, and syncs with GitHub if it's on, when YouTube or the browser closes</span>
                             </div>
                             <label class="toggle-switch">
                                 <input type="checkbox" id="backup-on-close-toggle" ${backupSettings.backupOnClose ? "checked" : ""}>
