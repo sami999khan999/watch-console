@@ -336,20 +336,6 @@ function getSidebarHTML() {
                                 <span class="toggle-slider"></span>
                             </label>
                         </div>
-                        <div class="settings-item">
-                            <div class="settings-item-info">
-                                <div class="label-with-icon">
-                                    <span class="item-icon">${icons.expand || ""}</span>
-                                    <span class="settings-item-label">Floating Video</span>
-                                    ${shortcutBadge("toggleFloating")}
-                                </div>
-                                <span class="settings-item-desc">Enable a floating, resizable player window (Control bar button)</span>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="smart-fullscreen-toggle" ${smartFullscreenSettings.enabled ? "checked" : ""}>
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
                         <div class="settings-item opacity-toggle-item">
                             <div class="settings-item-info">
                                 <div class="label-with-icon">

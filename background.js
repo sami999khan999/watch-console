@@ -29,7 +29,6 @@ let retentionSettings = {
 };
 let dislikeCountSettings = { enabled: true };
 let opacitySettings = { enabled: false, value: 0.5 };
-let smartFullscreenSettings = { enabled: true };
 let hideSuggestionsSettings = { enabled: false };
 let focusModeSettings = { enabled: false };
 let adBlockSettings = { enabled: true };
@@ -74,18 +73,12 @@ const loadPromise = new Promise((resolve) => {
       "ytt_retention_settings",
       "ytt_dislike_settings",
       "ytt_opacity_settings",
-      "ytt_smart_fullscreen_settings",
       "ytt_suggestions_settings",
       "ytt_focus_settings",
       "ytt_keybind_settings",
       "ytt_adblock_settings",
     ],
     (data) => {
-      if (data.ytt_smart_fullscreen_settings)
-        smartFullscreenSettings = {
-          ...smartFullscreenSettings,
-          ...data.ytt_smart_fullscreen_settings,
-        };
       if (data.ytt_keybind_settings)
         keybindSettings = { ...keybindSettings, ...data.ytt_keybind_settings };
 
@@ -120,8 +113,6 @@ const loadPromise = new Promise((resolve) => {
           dislikeCountSettings = changes.ytt_dislike_settings.newValue;
         if (changes.ytt_opacity_settings)
           opacitySettings = changes.ytt_opacity_settings.newValue;
-        if (changes.ytt_smart_fullscreen_settings)
-          smartFullscreenSettings = changes.ytt_smart_fullscreen_settings.newValue;
         if (changes.ytt_keybind_settings)
           keybindSettings = changes.ytt_keybind_settings.newValue;
         if (changes.ytt_suggestions_settings)
@@ -654,7 +645,6 @@ function saveHistoryNow() {
       retentionSettings,
       dislikeCountSettings,
       opacitySettings,
-      smartFullscreenSettings,
       hideSuggestionsSettings,
       focusModeSettings,
       adBlockSettings,
@@ -797,7 +787,6 @@ async function createBackup() {
         "ytt_retention_settings",
         "ytt_dislike_settings",
         "ytt_opacity_settings",
-        "ytt_smart_fullscreen_settings",
         "ytt_suggestions_settings",
         "ytt_focus_settings",
         "ytt_keybind_settings",
@@ -820,8 +809,6 @@ async function createBackup() {
     dislikeCountSettings:
       storageData.ytt_dislike_settings || dislikeCountSettings,
     opacitySettings: storageData.ytt_opacity_settings || opacitySettings,
-    smartFullscreenSettings:
-      storageData.ytt_smart_fullscreen_settings || smartFullscreenSettings,
     hideSuggestionsSettings:
       storageData.ytt_suggestions_settings || hideSuggestionsSettings,
     focusModeSettings: storageData.ytt_focus_settings || focusModeSettings,
@@ -832,6 +819,9 @@ async function createBackup() {
     // Which part of allHistory came from other devices through GitHub sync,
     // so a restore can tell this device's own time from theirs.
     syncRemote: await githubSyncRemoteForBackup(),
+    // How often GitHub sync runs (the rest of its settings stay out: the
+    // token, and which repo and browser name are this browser's own).
+    syncInterval: await ghIntervalSetting(),
     // Where the toggle button sits and how wide the sheet is.
     uiLayout: {
       ytt_toggle_pos: storageData.ytt_toggle_pos || null,
@@ -904,8 +894,6 @@ async function handleImportBackup(data) {
       data.ytt_dislike_settings || { enabled: true };
     opacitySettings = data.opacitySettings ||
       data.ytt_opacity_settings || { enabled: false, value: 0.5 };
-    smartFullscreenSettings = data.smartFullscreenSettings ||
-      data.ytt_smart_fullscreen_settings || { enabled: true };
     hideSuggestionsSettings = data.hideSuggestionsSettings ||
       data.ytt_suggestions_settings || { enabled: false };
     focusModeSettings = data.focusModeSettings ||
@@ -936,7 +924,6 @@ async function handleImportBackup(data) {
       ytt_retention_settings: retentionSettings,
       ytt_dislike_settings: dislikeCountSettings,
       ytt_opacity_settings: opacitySettings,
-      ytt_smart_fullscreen_settings: smartFullscreenSettings,
       ytt_suggestions_settings: hideSuggestionsSettings,
       ytt_focus_settings: focusModeSettings,
       ytt_adblock_settings: adBlockSettings,
@@ -953,6 +940,7 @@ async function handleImportBackup(data) {
 
     await restorePlaylistsFromBackup(data);
     await githubSyncAfterImport(data.syncRemote);
+    if (data.syncInterval) await ghApplyInterval(data.syncInterval);
     if (data.uiLayout) {
       const layout = {};
       for (const key of ["ytt_toggle_pos", "ytt_sidebar_width"]) {
@@ -976,7 +964,6 @@ async function handleImportBackup(data) {
         ytt_retention_settings: retentionSettings,
         ytt_dislike_settings: dislikeCountSettings,
         ytt_opacity_settings: opacitySettings,
-        ytt_smart_fullscreen_settings: smartFullscreenSettings,
         ytt_suggestions_settings: hideSuggestionsSettings,
         ytt_focus_settings: focusModeSettings,
         ytt_adblock_settings: adBlockSettings,

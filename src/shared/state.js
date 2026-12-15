@@ -36,9 +36,6 @@ let backupSettings = {
 let retentionSettings = {
   duration: -1, // Default: unlimited (never prune history)
 };
-let smartFullscreenSettings = {
-  enabled: true,
-};
 let hideSuggestionsSettings = {
   enabled: false,
 };
@@ -126,7 +123,6 @@ async function initState() {
         "ytt_dislike_settings",
         "ytt_backup_settings",
         "ytt_retention_settings",
-        "ytt_smart_fullscreen_settings",
         "ytt_suggestions_settings",
         "ytt_focus_settings",
         "ytt_adblock_settings",
@@ -224,12 +220,6 @@ async function initState() {
           retentionSettings = {
             ...retentionSettings,
             ...data.ytt_retention_settings,
-          };
-        }
-        if (data.ytt_smart_fullscreen_settings) {
-          smartFullscreenSettings = {
-            ...smartFullscreenSettings,
-            ...data.ytt_smart_fullscreen_settings,
           };
         }
         if (data.ytt_suggestions_settings) {
@@ -651,13 +641,6 @@ storage.onChanged.addListener((changes, area) => {
         };
         needsUIRefresh = true;
       }
-      if (changes.ytt_smart_fullscreen_settings) {
-        smartFullscreenSettings = {
-          ...{ enabled: false },
-          ...(changes.ytt_smart_fullscreen_settings.newValue || {}),
-        };
-        needsUIRefresh = true;
-      }
       if (changes.ytt_suggestions_settings) {
         hideSuggestionsSettings = {
           ...{ enabled: false },
@@ -715,10 +698,6 @@ storage.onChanged.addListener((changes, area) => {
 
 function saveRetentionSettings() {
   safeStorageSet({ ytt_retention_settings: retentionSettings });
-}
-
-function saveSmartFullscreenSettings() {
-  safeStorageSet({ ytt_smart_fullscreen_settings: smartFullscreenSettings });
 }
 
 /**
