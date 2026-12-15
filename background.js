@@ -104,8 +104,9 @@ const loadPromise = new Promise((resolve) => {
         if (changes.ytt_break_settings)
           breakSettings = changes.ytt_break_settings.newValue;
         if (changes.ytt_backup_settings) {
+          const before = backupSettings;
           backupSettings = changes.ytt_backup_settings.newValue;
-          scheduleAlarms();
+          if (backupScheduleChanged(before, backupSettings)) scheduleAlarms();
         }
         if (changes.ytt_retention_settings)
           retentionSettings = changes.ytt_retention_settings.newValue;
@@ -363,7 +364,10 @@ runtime.onMessage.addListener((request, sender, sendResponse) => {
             });
         } else if (request.action === "TEST_BACKUP_REMINDER") {
           broadcastBackupReminder();
+          notifyBackupReminder();
           safeResponse({ success: true });
+        } else if (request.action.startsWith("REMINDER_")) {
+          safeResponse(handleReminderMessage(request, sender));
         } else {
           // Fallback for unknown actions
           safeResponse({ error: "Unknown action: " + request.action });
@@ -667,9 +671,10 @@ function handleSettingsUpdate(data) {
     dislikeCountSettings = data.settings;
     storage.local.set({ ytt_dislike_settings: dislikeCountSettings });
   } else if (data.type === "backup") {
+    const before = backupSettings;
     backupSettings = data.settings;
     storage.local.set({ ytt_backup_settings: backupSettings });
-    scheduleAlarms();
+    if (backupScheduleChanged(before, backupSettings)) scheduleAlarms();
   } else if (data.type === "retention") {
     retentionSettings = data.settings;
     storage.local.set({ ytt_retention_settings: retentionSettings });
@@ -975,6 +980,13 @@ async function handleImportBackup(data) {
     console.error("YTT: Import backup failed:", err);
     throw err;
   }
+}
+
+// Showing a backup reminder saves its time with these settings: only a change
+// to the backups' own schedule restarts their alarm (restarting it each time
+// would keep putting the next backup off).
+function backupScheduleChanged(before, after) {
+  return ["enabled", "intervalValue", "intervalUnit"].some((k) => (before || {})[k] !== (after || {})[k]);
 }
 
 function scheduleAlarms() {

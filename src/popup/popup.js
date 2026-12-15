@@ -589,6 +589,13 @@
     window.yttSheetScroll.enter();
     if (!last?.sheet) showView(views[last?.view] ? last.view : "home", { back: true });
     popupState.start();
+
+    // Opened from the backup reminder's notification: on Backup & Restore.
+    chrome.storage.session.get("ytt_popup_open").then((d) => {
+      if (d.ytt_popup_open !== "backup") return;
+      chrome.storage.session.remove("ytt_popup_open");
+      openMenuItem(MENU.find((m) => m?.sheetBtn === "nav-backup"));
+    });
   }
 
   // ─── Feeds: lists of videos that load more as you scroll ───
@@ -1317,6 +1324,20 @@
         waitForStream(msg.url);
       } else if (msg.type === "focus") {
         showView("player");
+      } else if (msg.type === "break") {
+        // The break reminder, for what's playing here (the player has paused).
+        showBreakModal(msg.quote, {
+          onKeepWatching: () => send({ action: "REMINDER_BREAK_DONE" }),
+          onGoWork: () => {
+            send({ action: "REMINDER_BREAK_DONE", goWork: true });
+            window.close();
+          },
+        });
+        return;
+      } else if (msg.type === "break-end") {
+        closeBreakModal(false); // ended from its notification
+        refreshPlayer();
+        return;
       } else if (msg.type === "stream-offer") {
         onStreamOffer(port, msg).catch(onStreamLost);
         return;
