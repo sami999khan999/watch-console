@@ -18,7 +18,8 @@
     "offscreen",
     "cookies",
     "contextMenus",
-    "debugger"
+    "debugger",
+    "notifications"
   ],
   "background": {
     "service_worker": "background.js"
