@@ -520,6 +520,51 @@ const ytData = (() => {
     return out;
   }
 
+  // A channel page's own header: { id, name, avatar, handle, subs, videos,
+  // description, subscribed }. "" for what isn't there; subscribed is null
+  // when the page doesn't say.
+  function readChannel(data) {
+    const meta = data?.metadata?.channelMetadataRenderer || {};
+    const head = data?.header?.pageHeaderRenderer?.content?.pageHeaderViewModel || {};
+    const old = data?.header?.c4TabbedHeaderRenderer || {};
+    const named = (n, what) => (/^[\d.,]+\s*[KMB]?$/i.test(n) ? `${n} ${what}${n === "1" ? "" : "s"}` : n);
+    let handle = textOf(old.channelHandleText);
+    let subs = textOf(old.subscriberCountText);
+    let videos = textOf(old.videosCountText);
+    for (const part of (head.metadata?.contentMetadataViewModel?.metadataRows || []).flatMap((r) => r.metadataParts || [])) {
+      const text = textOf(part.text).trim();
+      // Newest layout: "21.5M1.8K", one text with an icon between the counts.
+      const cut = part.text?.attachmentRuns?.[0]?.startIndex;
+      if (!text) continue;
+      if (/^@/.test(text)) handle ||= text;
+      else if (cut > 0 && cut < text.length) {
+        subs ||= named(text.slice(0, cut).trim(), "subscriber");
+        videos ||= named(text.slice(cut).trim(), "video");
+      } else if (!subs) subs = named(text, "subscriber");
+      else videos ||= named(text, "video");
+    }
+    let button = null;
+    let entity = null;
+    (function walk(o) {
+      if (!o || typeof o !== "object") return;
+      if (Array.isArray(o)) return o.forEach(walk);
+      entity ||= o.subscriptionStateEntity;
+      button ||= o.subscribeButtonRenderer;
+      Object.values(o).forEach(walk);
+    })([data?.header, data?.frameworkUpdates]);
+    const subscribed = entity ? !!entity.subscribed : button ? !!button.subscribed : null;
+    return {
+      id: meta.externalId || old.channelId || "",
+      name: meta.title || old.title || "",
+      avatar: bigThumb(head.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.sources || old.avatar?.thumbnails || meta.avatar?.thumbnails),
+      handle,
+      subs,
+      videos,
+      description: (meta.description || "").trim(),
+      subscribed,
+    };
+  }
+
   // Every channel the signed-in user subscribes to, A to Z.
   async function fetchSubscriptions(maxPages = 40) {
     const { data, cfg } = await fetchPage("https://www.youtube.com/feed/channels");
@@ -537,7 +582,7 @@ const ytData = (() => {
   }
 
   return {
-    textOf, collectVideos, collectChips, insertedChips, customFeedOf, submitCustomFeed, collectChannels, nextToken, jsonAfter, fetchPage, fetchMore, api,
+    textOf, collectVideos, collectChips, insertedChips, customFeedOf, submitCustomFeed, collectChannels, readChannel, nextToken, jsonAfter, fetchPage, fetchMore, api,
     playlistIdFrom, fetchPlaylist, fetchSubscriptions, relatedOf, fetchRelated, fetchHeat, fetchMixFrom,
   };
 })();
