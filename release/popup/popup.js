@@ -247,7 +247,7 @@
 
   // ─── Views ───
   // A view: { name, html, nav?: { title, icon, order }, under?: navName,
-  //           title?, bind?(), onShow?(opts) }. Views with `nav` get a header
+  //           backToLast?, title?, bind?(), onShow?(opts) }. Views with `nav` get a header
   // button; `under` views (one playlist, one channel) open beneath one.
   const registry = [];
   const views = {};
@@ -340,12 +340,14 @@
     navBtns[def.nav ? name : def.under]?.classList.add("active");
     Object.entries(views).forEach(([n, v]) => v.classList.toggle("active", n === name));
     $("view-title-text").textContent = opts.title || def.title || def.nav?.title || "";
-    // Every popup view has a back arrow: one playlist or channel goes up to
-    // its list; the others go back to wherever you came from.
+    // Every popup view has a back arrow: one playlist goes up to its list;
+    // the others go back to wherever you came from (a channel too: it opens
+    // from the Player as well as from Subscriptions).
     const back = $("pp-head-back");
     back.classList.remove("hidden");
-    back.title = def.under ? def.backTitle || "Back" : "Back";
-    back.onclick = () => (def.under ? showView(def.under, { back: true }) : goBack());
+    const up = def.under && !def.backToLast;
+    back.title = up ? def.backTitle || "Back" : "Back";
+    back.onclick = () => (up ? showView(def.under, { back: true }) : goBack());
     // The views share one scroll pane: each keeps its own spot, unless it's
     // opened fresh (a different playlist or channel).
     popupState.scrollTo(pane, opts.fresh ? 0 : viewScroll[name] || 0);
@@ -606,7 +608,7 @@
   // with YouTube's own filter. `source` reads the lists: ytData, or ytMusic.
   const feeds = [];
   const seenKey = (v) => (v.kind === "playlist" ? "pl:" + v.id : v.id);
-  function makeFeed({ listId, view, chipsId, decorate = (v) => v, hideChannel = false, onPlay, onBusy, onChange, pick = (d) => d.contents || d, source = ytData }) {
+  function makeFeed({ listId, view, chipsId, decorate = (v) => v, hideChannel = false, onPlay, onBusy, onChange, onPage, pick = (d) => d.contents || d, source = ytData }) {
     let f = null;
     let gen = 0;
     const list = () => $(listId);
@@ -682,6 +684,7 @@
     function load(opts) {
       return first(fresh(opts), async () => {
         const { data, cfg } = await source.fetchPage(opts.url);
+        if (data) onPage?.(data, cfg);
         return { root: data && pick(data), cfg, chips: data ? source.collectChips(data) : [] };
       });
     }
@@ -986,7 +989,7 @@
     }
     const list = videos.map(({ id, title, channel, length }) => ({ id, title, channel: channel || p.channel || "", length }));
     await send({ action: "PLAYER_PLAY_LIST", videos: list, index, source: { id: `yt:${p.id}`, name: p.title || "YouTube playlist", mix: !!p.mix } });
-    showView("player");
+    showView("player", { fresh: true });
     refreshPlayer();
   }
 
@@ -1312,8 +1315,14 @@
       if (msg.type === "load") {
         // Something new to play: show it. Reopening the popup (sync) just
         // gets it ready for when the Player view is opened.
-        if (!msg.sync) showView("player");
+        // A new video starts at the top of the Player, not where the last
+        // one was scrolled to.
         const id = msg.video?.id || null;
+        if (shownId && id !== shownId) {
+          viewScroll.player = 0;
+          if (msg.sync && inExtra() && isActive("player")) popupState.scrollTo(pane, 0);
+        }
+        if (!msg.sync) showView("player", { fresh: id !== shownId });
         if (shownId && id !== shownId && streaming) {
           dropStream();
           // A floating window keeps its frame (no new connection), so ask.
@@ -1381,7 +1390,7 @@
   // Without a time it starts where it was left (the background knows).
   async function play(v, startAt) {
     await send({ action: "PLAYER_PLAY", video: v, startAt });
-    showView("player");
+    showView("player", { fresh: true });
   }
 
   // The list the player is going through: the playlist it was started from
