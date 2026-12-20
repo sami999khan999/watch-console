@@ -13,6 +13,7 @@
     "storage",
     "webNavigation",
     "alarms",
+    "background",
     "unlimitedStorage",
     "declarativeNetRequest",
     "offscreen",

@@ -606,7 +606,7 @@ async function scheduleGithubSync() {
 
 async function autoGithubSync() {
   const cfg = await ghSettings();
-  if (cfg.enabled && cfg.repo && cfg.token) githubSync("sync");
+  if (cfg.enabled && cfg.repo && cfg.token) await githubSync("sync");
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {

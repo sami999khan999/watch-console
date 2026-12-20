@@ -81,7 +81,7 @@ function githubSyncSectionHTML() {
         </div>
 
         <div class="settings-item vertical">
-          ${info(ghIcons.clock, "Sync Every", "Also syncs when the browser starts")}
+          ${info(ghIcons.clock, "Sync Every", "Also syncs when the browser starts and when YouTube or the browser closes")}
           <div class="settings-input-group side-by-side">
             <div class="interval-input-wrapper">
               <button class="interval-btn minus" id="gh-interval-minus">−</button>
