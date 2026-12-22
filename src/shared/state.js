@@ -327,7 +327,10 @@ function safeStorageGet(keys, callback) {
 // Runtime message listener for instant syncing & failsafe
 runtime.onMessage.addListener((request) => {
   if (request.action === "HISTORY_UPDATE") {
-    allHistory = request.allHistory;
+    // The live update carries only the day that changed.
+    if (request.day) {
+      if (request.dayData) allHistory[request.day] = request.dayData;
+    } else allHistory = request.allHistory;
     // Only re-render if the stats panel is actually open
     if (isStatsOpen) {
       renderStats();
@@ -589,10 +592,11 @@ storage.onChanged.addListener((changes, area) => {
     if (area === "local") {
       let needsUIRefresh = false;
       let visualChanged = false;
+      let historyChanged = false; // history only: the settings controls stay as they are
 
       if (changes.ytt_history) {
         allHistory = changes.ytt_history.newValue || {};
-        needsUIRefresh = true;
+        historyChanged = true;
       }
       if (changes.ytt_shorts_settings) {
         const newValue = changes.ytt_shorts_settings.newValue || {
@@ -687,7 +691,7 @@ storage.onChanged.addListener((changes, area) => {
       if (needsUIRefresh && isStatsOpen) {
         if (typeof syncSettingsUI === "function") syncSettingsUI();
         renderStats();
-      }
+      } else if (historyChanged && isStatsOpen) renderStats();
     }
   } catch (e) {
     if (e.message.includes("context invalidated")) {

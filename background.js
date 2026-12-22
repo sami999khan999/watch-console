@@ -574,8 +574,10 @@ function handleWatchTimeReport(data) {
     lastGlobalActiveUpdateTime = now;
   }
 
-  // Live broadcast to all tabs for instant UI updates
-  broadcastHistoryToTabs();
+  // Live broadcast to all tabs for instant UI updates: only today changed,
+  // so only today is sent (the whole history, every second, cost every tab
+  // and the popup megabytes to copy and rebuild).
+  broadcastHistoryToTabs(currentDay);
 
   // Throttled storage write to prevent performance bottlenecks
   throttledSaveHistory();
@@ -583,13 +585,18 @@ function handleWatchTimeReport(data) {
 
 /**
  * Sends the current history to all open YouTube tabs for instant UI syncing.
+ * With `day`, only that day's entry (the rest hasn't changed); without, all
+ * of it (after a delete, an import or a sync).
  */
-function broadcastHistoryToTabs() {
+function broadcastHistoryToTabs(day) {
+  const message = day
+    ? { action: "HISTORY_UPDATE", day, dayData: allHistory[day] }
+    : { action: "HISTORY_UPDATE", allHistory };
   // The popup isn't a tab: while it's open (its player port is connected),
   // send it the same live update, or its timers only move when history is
   // saved (every 5s at most).
   if (typeof popupPage !== "undefined" && popupPage) {
-    runtime.sendMessage({ action: "HISTORY_UPDATE", allHistory }).catch(() => {});
+    runtime.sendMessage(message).catch(() => {});
   }
   tabs.query({ url: "*://*.youtube.com/*" }, (allTabs) => {
     allTabs.forEach((tab) => {
@@ -599,10 +606,7 @@ function broadcastHistoryToTabs() {
       try {
         chrome.tabs.sendMessage(
           tab.id,
-          {
-            action: "HISTORY_UPDATE",
-            allHistory: allHistory,
-          },
+          message,
           () => {
             // Ignore errors (tab might be closed or not loaded yet)
             if (chrome.runtime.lastError) {
@@ -639,11 +643,18 @@ function throttledSaveHistory() {
   }
 }
 
+// The failsafe copy goes to every YouTube tab, which writes all of it to its
+// localStorage on the page's own thread: every 5 minutes, not every save.
+const FAILSAFE_EVERY_MS = 5 * 60 * 1000;
+let lastFailsafeAt = 0;
+
 function saveHistoryNow() {
   lastStorageWriteTime = Date.now();
   storage.local.set({ ytt_history: allHistory });
-  
-  // Periodic failsafe sync (e.g., every 5 mins of activity)
+
+  if (lastStorageWriteTime - lastFailsafeAt < FAILSAFE_EVERY_MS) return;
+  lastFailsafeAt = lastStorageWriteTime;
+  // Periodic failsafe sync (every 5 mins of activity)
   // We construct a backup-like object but specifically for "live" recovery
   const liveBackup = {
       allHistory,

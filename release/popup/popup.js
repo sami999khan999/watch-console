@@ -1400,9 +1400,25 @@
   // After a seek from here, show where it's going until the player catches
   // up, instead of jumping back to the old position for a moment.
   let holdTimeUntil = 0;
+  // A status comes every second: write only what changed. Writing the same
+  // icon, text or class again still counts as a change to the popup's
+  // observers (glass-auto.js, scroll.js), which then measure the whole page.
+  const setHTML = (node, html) => {
+    if (node && node.ytHTML !== html) { node.ytHTML = html; node.innerHTML = html; }
+  };
+  const setText = (node, text) => {
+    text = String(text);
+    if (node && node.textContent !== text) node.textContent = text;
+  };
+  const setClass = (node, cls, on) => {
+    if (node && node.classList.contains(cls) !== !!on) node.classList.toggle(cls, !!on);
+  };
+  const setWidth = (node, w) => {
+    if (node && node.style.width !== w) node.style.width = w;
+  };
   function showTime(t) {
-    $("pp-cur").textContent = fmtClock(t);
-    $("pp-fill").style.width = `${lastDuration ? Math.min(100, (t / lastDuration) * 100) : 0}%`;
+    setText($("pp-cur"), fmtClock(t));
+    setWidth($("pp-fill"), `${lastDuration ? Math.min(100, (t / lastDuration) * 100) : 0}%`);
     $("pp-progress").setAttribute("aria-valuenow", String(Math.round(t)));
     $("pp-progress").setAttribute("aria-valuetext", fmtClock(t));
   }
@@ -1414,7 +1430,7 @@
     const range = $("pp-vol");
     range.value = v;
     range.style.setProperty("--val", `${Math.round(v * 100)}%`);
-    $("pp-mute").innerHTML = +v === 0 ? ICONS.volumeOff : ICONS.volume;
+    setHTML($("pp-mute"), +v === 0 ? ICONS.volumeOff : ICONS.volume);
     $("pp-mute").title = +v === 0 ? "Unmute" : "Mute";
   }
 
@@ -1431,9 +1447,9 @@
     const hasPicture = streaming ? pic.readyState >= 2 && pic.videoWidth > 0 : !$("pp-embed").classList.contains("hidden");
     const ready =
       !playbackSettings.audioOnly && hasPicture && !s.loading && !s.adShowing && s.duration > 0 && s.currentTime > 0.3 && (!current || s.videoId === current.id);
-    $("pp-now").querySelector(".popup-embed").classList.toggle("pic-wait", !ready);
+    setClass($("pp-now").querySelector(".popup-embed"), "pic-wait", !ready);
     const going = playbackSettings.audioOnly && !s.loading && s.duration > 0;
-    $("pp-wait").classList.toggle("hidden", ready || going || (!!s.paused && !s.loading));
+    setClass($("pp-wait"), "hidden", ready || going || (!!s.paused && !s.loading));
   }
 
   function setAutoplayUI(on) {
@@ -1448,16 +1464,16 @@
     const queue = s.queue || [];
     const current = queue[s.index];
     // The Player button in the header shows a dot while playing (popup.css).
-    navBtns.player?.classList.toggle("is-playing", !!s.active && !s.paused);
-    $("pp-empty").classList.toggle("hidden", !!s.active);
-    $("pp-now").classList.toggle("hidden", !s.active);
+    setClass(navBtns.player, "is-playing", !!s.active && !s.paused);
+    setClass($("pp-empty"), "hidden", !!s.active);
+    setClass($("pp-now"), "hidden", !s.active);
     if (s.active) {
-      $("pp-title").textContent = s.title || current?.title || "Loading...";
-      $("pp-channel").textContent = s.channel || current?.channel || "";
-      $("pp-toggle").innerHTML = s.paused || s.loading ? ICONS.play : ICONS.pause;
-      $("pp-stage").classList.toggle("paused", !!(s.paused || s.loading));
+      setText($("pp-title"), s.title || current?.title || "Loading...");
+      setText($("pp-channel"), s.channel || current?.channel || "");
+      setHTML($("pp-toggle"), s.paused || s.loading ? ICONS.play : ICONS.pause);
+      setClass($("pp-stage"), "paused", !!(s.paused || s.loading));
       lastDuration = s.duration || 0;
-      $("pp-dur").textContent = fmtClock(s.duration);
+      setText($("pp-dur"), fmtClock(s.duration));
       $("pp-progress").setAttribute("aria-valuemax", String(Math.round(lastDuration)));
       if (Date.now() > holdTimeUntil) {
         lastTime = s.currentTime || 0;
@@ -1468,8 +1484,8 @@
     updatePicture(s, current);
     lastStatus = s;
     updateMini();
-    $("pp-float").classList.toggle("on", !!s.pip);
-    $("pp-jump").classList.toggle("hidden", s.jump == null);
+    setClass($("pp-float"), "on", !!s.pip);
+    setClass($("pp-jump"), "hidden", s.jump == null);
     if (s.jump != null) $("pp-jump").title = `Jump to most replayed (${fmtClock(s.jump)})`;
     // What the player just did by itself, unless it was before this popup opened.
     if (s.notice && s.notice.at > noticeAt) {
@@ -1479,10 +1495,10 @@
     // Suggested videos (and Autoplay) for a video played on its own, not
     // for a playlist. popup-watch.js fills the list.
     const single = s.source?.type !== "playlist";
-    $("pp-related-section").classList.toggle("hidden", !s.active || !single);
+    setClass($("pp-related-section"), "hidden", !s.active || !single);
     // Outside a playlist, Up Next shows only while something is queued to
     // play after this video (videos already played don't count).
-    $("pp-queue-section").classList.toggle("hidden", !queue.length || (single && s.index >= queue.length - 1));
+    setClass($("pp-queue-section"), "hidden", !queue.length || (single && s.index >= queue.length - 1));
     if (document.activeElement !== $("pp-autoplay")) setAutoplayUI(s.autoplay !== false);
 
     // popup-watch.js shows the video's YouTube page details under the player.
@@ -1675,7 +1691,7 @@
       delete mini.dataset.leaving;
     }
     const appearing = mini.classList.contains("hidden");
-    mini.classList.remove("hidden");
+    if (appearing) mini.classList.remove("hidden");
     const current = (s.queue || [])[s.index];
     const id = s.videoId || current?.id;
     const poster = miniPart("poster");
@@ -1691,14 +1707,14 @@
     }
     // As in the Player view: the thumbnail until the picture has really started.
     const ready = !!stream && !s.loading && !s.adShowing && s.duration > 0 && s.currentTime > 0.3 && (!current || s.videoId === current.id);
-    video.classList.toggle("off", !ready);
+    setClass(video, "off", !ready);
     const paused = !!(s.paused || s.loading);
-    mini.classList.toggle("paused", paused);
-    miniPart("toggle").innerHTML = paused ? ICONS.play : ICONS.pause;
+    setClass(mini, "paused", paused);
+    setHTML(miniPart("toggle"), paused ? ICONS.play : ICONS.pause);
     miniPart("toggle").title = paused ? "Play" : "Pause";
-    miniPart("title").textContent = s.title || current?.title || "Loading...";
-    miniPart("channel").textContent = s.channel || current?.channel || "";
-    miniPart("fill").style.width = `${s.duration ? Math.min(100, ((s.currentTime || 0) / s.duration) * 100) : 0}%`;
+    setText(miniPart("title"), s.title || current?.title || "Loading...");
+    setText(miniPart("channel"), s.channel || current?.channel || "");
+    setWidth(miniPart("fill"), `${s.duration ? Math.min(100, ((s.currentTime || 0) / s.duration) * 100) : 0}%`);
     // Placed once it's filled in: placed empty, it grew past the bottom edge.
     if (appearing) {
       placeMini(savedMiniPos());
@@ -1898,8 +1914,11 @@
       $("pp-float").addEventListener("mouseenter", () => ($("pp-float").title = floatTitle()));
       $("pp-stop").addEventListener("click", () => send({ action: "PLAYER_STOP" }).then(refreshPlayer));
       setInterval(() => {
+        if (document.hidden) return; // a popup window that is minimized or covered
         if (isActive("player") || navBtns.player.classList.contains("is-playing") || lastStatus.active) refreshPlayer();
       }, 1000);
+      // Shown again: catch up at once, not at the next tick.
+      document.addEventListener("visibilitychange", () => !document.hidden && refreshPlayer());
       connectPlayer();
       refreshPlayer();
     },
