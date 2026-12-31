@@ -657,3 +657,11 @@ chrome.declarativeNetRequest?.updateSessionRules({
     },
   }],
 })?.catch((e) => console.warn("Player: frame rule failed:", e));
+
+// ─── The desktop's player card ───
+// Desktop Companion (the extension that ties Chrome to this desktop) says it can
+// show the playing video; its id differs per PC, so it's kept from its message.
+// player-frame.js then sends it small pictures of the video, nothing else.
+chrome.runtime.onMessageExternal.addListener((msg, sender) => {
+  if (msg?.type === "card-hello" && sender.id) chrome.storage.local.set({ ytt_card_viewer: sender.id });
+});

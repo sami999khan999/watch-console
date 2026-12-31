@@ -247,6 +247,58 @@
     }
   }
 
+  // ─── The desktop's player card ───
+  // Another extension (Desktop Companion) can show the playing video in the
+  // desktop's bar. Chrome keeps it out of this frame, so the frame opens a line
+  // to it while a video plays, and draws one small picture each time it asks
+  // (only while its card is open). Which extension: player-bg.js, card-hello.
+  if (role === "bg") {
+    const canvas = document.createElement("canvas");
+    const pen = canvas.getContext("2d");
+    let line = null;
+    let opening = false;
+    let endedAt = -Infinity; // when the other side last ended the line
+    const picture = () => {
+      const v = getVideo();
+      if (!v || v.paused || v.readyState < 2 || !v.videoWidth) return null;
+      const k = Math.min(1, 320 / v.videoWidth, 320 / v.videoHeight);
+      const w = Math.max(1, Math.round(v.videoWidth * k));
+      const h = Math.max(1, Math.round(v.videoHeight * k));
+      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+      pen.drawImage(v, 0, 0, w, h);
+      return canvas.toDataURL("image/jpeg", 0.75).split(",")[1];
+    };
+    // began: it starts now, so it's the one to show; else it only goes on, and
+    // a tab that is heard comes first.
+    const openLine = async (began) => {
+      if (line || opening || (!began && performance.now() - endedAt < 5000)) return;
+      opening = true;
+      try {
+        const { ytt_card_viewer: id } = await chrome.storage.local.get("ytt_card_viewer");
+        if (!id) return void (endedAt = performance.now());
+        const l = (line = chrome.runtime.connect(id, { name: began ? "card-video" : "card-video-again" }));
+        l.onMessage.addListener(() => l.postMessage(picture()));
+        l.onDisconnect.addListener(() => {
+          void chrome.runtime.lastError; // it isn't installed any more
+          if (l === line) line = null;
+          endedAt = performance.now();
+        });
+      } catch {
+        endedAt = performance.now();
+      } finally {
+        opening = false;
+      }
+    };
+    document.addEventListener("playing", (e) => e.target.tagName === "VIDEO" && openLine(true), true);
+    document.addEventListener("timeupdate", (e) => e.target.tagName === "VIDEO" && !e.target.paused && openLine(false), true);
+    // Not for the moment a seek or the next video takes.
+    document.addEventListener("pause", () => setTimeout(() => {
+      if (!line || getVideo()?.paused === false) return;
+      line.disconnect();
+      line = null;
+    }, 2000), true);
+  }
+
   port.onMessage.addListener((msg) => {
     const v = getVideo();
     if (role === "bg") {
