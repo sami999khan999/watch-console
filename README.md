@@ -73,6 +73,7 @@ git clone https://github.com/sami999khan999/watch-console.git
 
 ```sh
 node build.js                  # src/ to release/, then reload in chrome://extensions
+node --test tests/*.js         # every test; needs no packages
 node tools/generate-icons.js   # icons/*.svg to PNGs
 node tools/render-readme.js    # docs/readme/*.html to the promo images
 ```

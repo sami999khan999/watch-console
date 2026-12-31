@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Nothing to install: the extension and its tests use no packages.
+      - run: node --test tests/*.js
+      - run: node build.js
+      # A bundle that doesn't parse would only show in the browser.
+      - run: for f in release/*.js release/popup/*.js; do node --check "$f" || exit 1; done
